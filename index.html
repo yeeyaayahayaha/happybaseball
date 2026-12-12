@@ -268,43 +268,40 @@ function chgP(i){const g=D.game,d=1-g.half;snap();const o=g.st[g.teams[d].pitche
   const L=g.hp==='선발투수'?'선발투수':'투수교체';
   if(g.log.length-1===g.hi)g.log[g.hi]=hd(g,L);else g.log.push('투수교체 '+g.names[i]);
   ui.modal=null;save();render();flash('투수교체 '+g.names[i])}
-/* 늦게 온 선수: 타순 맨 뒤에 추가 */
-function addLate(){const g=D.game;ui.modal=null;render();
-  const inG=new Set(g.teams.flatMap(t=>t.lineup.filter(i=>!isOut(t,i)).map(i=>g.names[i])));
+/* 선수 추가 · 빼기 (한 창에서): 선수 누르면 빠짐/복귀, 아래에서 새 선수 추가 */
+function plDlg(){const g=D.game;ui.modal=null;render();
+  const inG=new Set(g.teams.flatMap(t=>t.lineup.map(i=>g.names[i])));
   const c=D.players.filter(n=>n&&!inG.has(n));
-  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">늦게 온 선수 추가</p>
-<div class="card grid g2" style="margin:0 0 10px;align-items:center">
-<div class="mu">팀</div><select id="lt">${g.teams.map((t,k)=>`<option value="${k}">${tnm(t)}팀</option>`).join('')}</select>
-<div class="mu">선수</div><select id="ln" onchange="document.getElementById('lnn').style.display=this.value==='+'?'block':'none'">${c.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="+">+ 새 이름 직접 입력</option></select></div>
-<input id="lnn" placeholder="새 선수 이름" maxlength="20" style="display:${c.length?'none':'block'}">
-<p class="mu" style="margin:8px 0 0">그 팀 타순 맨 뒤에 들어갑니다. 빠졌던 선수는 원래 자리로 돌아갑니다.</p>
-<div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="lateGo()">추가</button></div>`)}
+  dlg(`<p style="margin:0 0 4px;font-size:17px;font-weight:800">선수 추가 · 빼기</p>
+<p class="mu" style="margin:0 0 6px">선수를 누르면 빠지고, 빠진 선수(회색)를 다시 누르면 원래 자리로 돌아옵니다.</p>
+${g.teams.map((t,k)=>`<div class="mu" style="margin:6px 0 4px">${tnm(t)}팀</div><div class="grid g3">${t.lineup.map((i,j)=>isOut(t,i)
+  ?`<button style="opacity:.45;text-decoration:line-through" onclick="resP(${k},${i})">${j+1}번 ${esc(g.names[i])}</button>`
+  :`<button onclick="remGo(${k},${i})">${j+1}번 ${esc(g.names[i])}</button>`).join('')}</div>`).join('')}
+<div class="card grid g2" style="margin:14px 0 0;align-items:center">
+<div class="mu">추가할 팀</div><select id="lt">${g.teams.map((t,k)=>`<option value="${k}">${tnm(t)}팀</option>`).join('')}</select>
+<div class="mu">추가할 선수</div><select id="ln" onchange="document.getElementById('lnn').style.display=this.value==='+'?'block':'none'">${c.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="+">+ 새 이름 직접 입력</option></select></div>
+<input id="lnn" placeholder="새 선수 이름" maxlength="20" style="display:${c.length?'none':'block'};margin-top:8px">
+<div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">닫기</button><button class="p" onclick="lateGo()">추가</button></div>`)}
 function lateGo(){const g=D.game,k=+document.getElementById('lt').value,sel=document.getElementById('ln').value;
   const name=(sel==='+'?document.getElementById('lnn').value:sel).trim();
   if(!name)return toast('이름을 입력하세요');
-  const bk=g.teams.findIndex(t=>t.lineup.some(i=>g.names[i]===name&&isOut(t,i)));
-  if(bk>=0){const t=g.teams[bk],i=g.names.indexOf(name),n=t.lineup.indexOf(i)+1;snap();t.out=t.out.filter(x=>x!==i);dlgClose();save();render();return flash(name+' 복귀',tnm(t)+' '+n+'번 원래 자리로 돌아갔습니다')}
   if(g.teams.some(t=>t.lineup.some(i=>g.names[i]===name)))return toast('이미 경기에 있는 선수입니다');
   if(!D.players.includes(name))D.players.push(name);
   snap();let i=g.names.indexOf(name);if(i<0){g.names.push(name);i=g.names.length-1}
   const t=g.teams[k];g.bat[k]=g.bat[k]%t.lineup.length;t.lineup.push(i);g.st[i]=blank();
   g.log[4]=g.teams[0].lineup.map(j=>g.names[j]).join(' ')+' vs '+g.teams[1].lineup.map(j=>g.names[j]).join(' ');
-  dlgClose();save();render();flash(name+' 추가',(t.c==='red'?'레드':'블루')+' '+t.lineup.length+'번 타자로 들어갔습니다')}
-/* 중간에 빠진 선수: 타순에서 건너뜀 (번호는 그대로) */
-function remP(){const g=D.game;ui.modal=null;render();
-  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">빠지는 선수 선택</p>
-${g.teams.map((t,k)=>`<div class="mu" style="margin:6px 0 4px">${tnm(t)}팀</div><div class="grid g3">${t.lineup.map((i,j)=>isOut(t,i)?'':`<button onclick="remGo(${k},${i})">${j+1}번 ${esc(g.names[i])}</button>`).join('')}</div>`).join('')}
-<p class="mu" style="margin:10px 0 0">빠진 선수 차례는 건너뛰고 남은 선수가 원래 번호 그대로 칩니다.</p>
-<button style="width:100%;margin-top:12px" onclick="dlgClose()">취소</button>`)}
+  save();plDlg();flash(name+' 추가',tnm(t)+' '+t.lineup.length+'번 타자로 들어갔습니다')}
+function resP(k,i){const g=D.game,t=g.teams[k],n=t.lineup.indexOf(i)+1;snap();t.out=t.out.filter(x=>x!==i);
+  save();plDlg();flash(g.names[i]+' 복귀',tnm(t)+' '+n+'번 원래 자리로 돌아갔습니다')}
 function remGo(k,i){const g=D.game,t=g.teams[k];
   if(t.lineup.filter(x=>!isOut(t,x)).length<=1)return toast('팀에 최소 1명은 남아야 합니다');
   snap();t.out=(t.out||[]).concat(i);const n=t.lineup.indexOf(i)+1;save();
   if(t.pitcher===i){const c=t.lineup.filter(x=>!isOut(t,x));
     return dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">${esc(g.names[i])} 선수가 투수였습니다.<br>새 투수를 고르세요</p><div class="grid g3">${c.map(x=>`<button onclick="newPit(${k},${x})">${esc(g.names[x])}</button>`).join('')}</div>`)}
-  dlgClose();render();flash(g.names[i]+' 빠짐',tnm(t)+' '+n+'번 차례는 건너뜁니다')}
+  plDlg();flash(g.names[i]+' 빠짐',tnm(t)+' '+n+'번 차례는 건너뜁니다')}
 function newPit(k,i){const g=D.game,t=g.teams[k];t.pitcher=i;g.st[i].pitched=1;
   if(k===1-g.half)g.log.push('투수교체 '+g.names[i]);
-  dlgClose();save();render();flash('투수교체 '+g.names[i])}
+  save();plDlg();flash('투수교체 '+g.names[i])}
 function endGame(){ui.modal=null;render();ask('지금 경기를 종료하고 기록지를 만들까요?',()=>{finish();save();toRecord();render()},'경기 종료')}
 
 /* ---------- 경기 화면 ---------- */
@@ -328,7 +325,7 @@ function gameV(){const g=D.game,N=g.names;ensure(g);CP=[];
     return `<div class="row ${g.teams[k].c}${k===a&&j===ix?' cur':''}"${isOut(g.teams[k],i)?' style="opacity:.45"':''}><div class="nm">${esc(N[i])}<small>${j+1}번${isOut(g.teams[k],i)?' · 빠짐':''}${k===d&&g.teams[k].pitcher===i?' · 투수':''}</small></div><div class="st"><div>타 ${s.PA}타석 ${s.AB}타수 ${s.H}안타 ${s.HR}홈런 ${s.RBI}타점 ${s.BB}볼넷 ${s.K}삼진</div>${pl}</div></div>`};
   const list=[R,Bl].map(k=>`<div class="th ${g.teams[k].c}">${nm(g.teams[k].c)} ${k===a?'· 공격 중':'· 수비'}</div>`+g.teams[k].lineup.map((i,j)=>row(k,i,j)).join('')).join('');
   const modal=ui.modal==='pitch'?`<div class="mo" onclick="setModal(null)"><div class="mc" onclick="event.stopPropagation()"><b>교체할 투수 선택 (${nm(fm.c)})</b><div class="grid g3" style="margin-top:10px">${fm.lineup.filter(i=>i!==fm.pitcher&&!isOut(fm,i)).map(i=>`<button onclick="chgP(${i})">${esc(N[i])}</button>`).join('')||'<span class="mu">교체할 선수가 없습니다</span>'}</div></div></div>`
-   :ui.modal==='menu'?`<div class="mo" onclick="setModal(null)"><div class="mc grid" onclick="event.stopPropagation()"><button class="p" onclick="setModal('pitch')">투수교체</button><button onclick="addLate()">선수 추가</button><button onclick="remP()">선수 빼기</button><button onclick="go('home')">홈으로</button><button class="d" onclick="endGame()">경기 종료 · 기록지 만들기</button><button onclick="setModal(null)">닫기</button></div></div>`:'';
+   :ui.modal==='menu'?`<div class="mo" onclick="setModal(null)"><div class="mc grid" onclick="event.stopPropagation()"><button class="p" onclick="setModal('pitch')">투수교체</button><button onclick="plDlg()">선수 추가 · 빼기</button><button onclick="go('home')">홈으로</button><button class="d" onclick="endGame()">경기 종료 · 기록지 만들기</button><button onclick="setModal(null)">닫기</button></div></div>`:'';
   const B=(t,l)=>`<button onclick="play(${typeof t==='number'?t:"'"+t+"'"})">${l}</button>`;
   const tab=ui.tab||'in';
   const body=tab==='rec'?`<div id="plist">${list}</div>`:tab==='log'?`<div class="lg" id="glog">${term(g.log.join('\n').replace(/^\n+/,''))}</div>`:`<div class="inp"><div class="ttl">행복야구 리그 · 타격 결과</div><div class="cb">현재 타자 ${esc(N[b])} (${ix+1}번)</div>
@@ -347,7 +344,7 @@ function term(text){CP.push(text);const k=CP.length-1;
   return `<div class="term">${text.split('\n').map((l,i)=>`<div><i>${i+1}</i>${esc(l)||'&nbsp;'}</div>`).join('')}</div><button class="np" style="margin:8px 0" onclick="copyT(${k})">텍스트 복사</button>`}
 function copyT(k){const x=CP[k],f=()=>{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('복사했어요')};
   navigator.clipboard?navigator.clipboard.writeText(x).then(()=>toast('복사했어요'),f):f()}
-async function doSync(api,pw){const g=D.game;g.id=g.id||Date.now().toString(36);g.sync={s:'busy'};render();
+async function doSync(api,pw,g){g=g||D.game;g.id=g.id||Date.now().toString(36);g.sync={s:'busy'};render();
   const sc=[tot(g,0),tot(g,1)],res=k=>sc[k]>sc[1-k]?'W':sc[k]<sc[1-k]?'L':'T';   // 팀이 이기면 팀원 전원 1승
   const players=g.names.map((n,i)=>{const s=g.st[i];if(!s)return null;const k=g.teams[0].lineup.includes(i)?0:1,r=res(k);return {name:n,bat:{G:1,PA:s.PA,AB:s.AB,H:s.H,HR:s.HR,RBI:s.RBI,R:s.R,BB:s.BB,K:s.K,W:r==='W'?1:0,L:r==='L'?1:0,T:r==='T'?1:0},pit:{G:s.pitched?1:0,IP:s.po/2,hold:holdOf(s),H:s.ph,HR:s.phr,BB:s.pbb,K:s.pk,R:s.pr,ER:s.per}}}).filter(Boolean);
   const rec=g.practice?null:{d:g.d,season:g.season,no:g.no,series:!!g.series,text:sheetText(g)};
@@ -356,24 +353,33 @@ async function doSync(api,pw){const g=D.game;g.id=g.id||Date.now().toString(36);
     g.sync=j?(j.ok?{s:'ok',msg:'반영 완료'}:{s:'err',msg:j.error||'반영 실패'}):{s:'err',msg:'서버가 예상 밖의 응답을 보냈습니다 (HTTP '+r.status+'): '+tx.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,150)}}
   catch(e){try{await fetch(api,{method:'POST',mode:'no-cors',body})}catch(e2){}
     g.sync={s:'err',msg:'결과를 읽지 못해 전송만 한 번 더 했습니다. 시트에 숫자가 들어갔는지 확인해 주세요. 중복으로 더해지지는 않습니다. (원인: '+e.message+')'}}
-  save();render()}
-function syncSheet(){const g=D.game,api=SHEET_API||D.api;if(!g||!g.over)return;if(!api)return urlDlg();
-  if(g.practice)return ask('연습용 스프레드시트에 반영할까요?<br><small class="mu">비밀번호 없이 연습 시트에만 들어갑니다</small>',()=>doSync(api,''),'반영하기');
-  const kind=g.series?'S':String(g.season);
-  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">경기 정보 확인 후 반영</p>
+  if(D.game&&D.game!==g&&D.game.id===g.id)D.game.sync=g.sync;
+  D.history.forEach(x=>{if(x.id===g.id&&x!==g)x.sync=g.sync});
+  save();render();
+  if(screen!=='record'){note(g.sync.s==='ok'?'✔ 반영 완료':esc(g.sync.msg));if(screen==='view')loadTab()}}
+let SY=null,SYPW='';
+function syncSheet(h){const g=h||D.game,api=SHEET_API||D.api;if(!g||!g.over)return;if(!api)return urlDlg();SY=g;
+  if(g.practice)return ask('연습용 스프레드시트에 반영할까요?<br><small class="mu">비밀번호 없이 연습 시트에만 들어갑니다</small>',()=>doSync(api,'',g),'반영하기');
+  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">관리자 비밀번호</p>
+<input id="adpw" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 비밀번호" onkeydown="if(event.key==='Enter')pwNext()">
+<div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="pwNext()">다음</button></div>`);
+  setTimeout(()=>{const x=document.getElementById('adpw');if(x)x.focus()},50)}
+function pwNext(){const x=document.getElementById('adpw'),pw=x?x.value.trim():'';if(!pw)return toast('비밀번호를 입력하세요');SYPW=pw;
+  const g=SY,kind=g.series?'S':String(g.season);
+  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">몇 차전인지 선택 후 반영</p>
 <div class="card grid g2" style="margin:0 0 10px;align-items:center">
 <div class="mu">날짜</div><input id="infd" type="date" value="${esc(g.d)}">
 <div class="mu">구분</div><select id="infk" onchange="document.getElementById('infn').value=nextNo(this.value==='S',+this.value)"><option value="${CUR_SEASON}" ${kind!=='S'?'selected':''}>시즌 ${CUR_SEASON}</option><option value="S" ${kind==='S'?'selected':''}>행복시리즈</option></select>
 <div class="mu">몇 차전</div><input id="infn" type="number" min="1" inputmode="numeric" value="${g.no}"></div>
 <p class="mu" style="margin:0 0 6px">시즌 → 통산 + 시즌 기록에, 행복시리즈 → 시리즈 기록에만 더합니다.</p>
-<input id="adpw" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 비밀번호" onkeydown="if(event.key==='Enter')pwGo()">
 <div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="pwGo()">반영하기</button></div>`)}
 function pwGo(){const v=id=>{const x=document.getElementById(id);return x?x.value.trim():''};
-  const d=v('infd'),k=v('infk'),no=parseInt(v('infn'),10),pw=v('adpw');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('날짜를 확인하세요');if(!(no>=1))return toast('몇 차전인지 확인하세요');if(!pw)return toast('비밀번호를 입력하세요');
-  const g=D.game;g.d=d;g.series=k==='S';g.season=g.series?CUR_SEASON:+k;g.no=no;
+  const d=v('infd'),k=v('infk'),no=parseInt(v('infn'),10),g=SY;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('날짜를 확인하세요');if(!(no>=1))return toast('몇 차전인지 확인하세요');
+  g.d=d;g.series=k==='S';g.season=g.series?CUR_SEASON:+k;g.no=no;
   g.log[0]=dayTxt(d)+(g.series?' 행복시리즈':'');g.log[2]=g.series?no+'차전':'시즌 '+g.season+' - '+no+'차전';
-  archive(g);save();dlgClose();doSync(SHEET_API||D.api,pw)}
+  if(D.game&&D.game!==g&&D.game.id===g.id)Object.assign(D.game,{d:g.d,series:g.series,season:g.season,no:g.no,log:g.log.slice()});
+  archive(g);const hh=g===D.game?g:(D.history.find(x=>x.id===g.id)||g);dlgClose();doSync(SHEET_API||D.api,SYPW,hh)}
 function urlDlg(){dlg(`<p style="margin:0 0 10px;font-weight:700">시트 연결 주소를 붙여넣으세요</p><input id="apiurl" placeholder="https://script.google.com/macros/s/.../exec"><div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="saveUrl()">저장</button></div>`)}
 function saveUrl(){const v=document.getElementById('apiurl').value.trim();if(!/^https:\/\/script\.google\.com\//.test(v))return toast('주소가 올바르지 않습니다');D.api=v;save();dlgClose();syncSheet()}
 function sheet(h){CP=[];const t0=tot(h,0),t1=tot(h,1),sy=h.sync||{};
@@ -401,16 +407,22 @@ ${body}<div class="grid" style="margin-top:14px"><button onclick="go('home')">�
 function histBody(){
   const items=PAST.map((m,i)=>({m,src:'p',i}));
   (ui.hl||[]).forEach(m=>items.push({m,src:'s'}));
-  D.history.forEach((h,i)=>{if(!(ui.hl||[]).some(m=>m.id===h.id))items.push({m:{id:h.id,series:h.series,season:h.season,no:h.no,d:h.d},src:'l',i})});
+  D.history.forEach((h,i)=>{if(!(ui.hl||[]).some(m=>m.id===h.id)&&(h.sync||{}).s!=='ok')items.push({m:{id:h.id,series:h.series,season:h.season,no:h.no,d:h.d},src:'l',i})});
   items.sort((a,b)=>(b.m.d||'').localeCompare(a.m.d||'')||(+b.m.no)-(+a.m.no));
   return `${ui.he?`<p class="mu" style="color:var(--rd)">${esc(ui.he)}</p>`:''}${ui.hl?'':'<p class="mu">새 경기 확인 중…</p>'}
-<div class="grid">${items.map(x=>`<button style="text-align:left" onclick="${x.src==='s'?`openSrv('${esc(x.m.key)}')`:x.src==='p'?`openPast(${x.i})`:`openLocal(${x.i})`}"><b>${esc(dt(x.m.d||''))}</b> · ${esc(gameName(x.m))}${x.src==='l'?' <small style="color:var(--rd)">· 반영 전 (이 폰에만)</small>':''}</button>`).join('')}</div>`}
+<div class="grid">${items.map(x=>`<button style="text-align:left" onclick="${x.src==='s'?`openSrv('${esc(x.m.key)}')`:x.src==='p'?`openPast(${x.i})`:`openLocal(${x.i})`}"><b>${esc(dt(x.m.d||''))}</b> · ${esc(gameName(x.m))}${x.src==='l'?' <small style="color:var(--rd)">· 반영 전</small>':''}</button>`).join('')}</div>`}
 function showText(m,text){ui.pv={m,text};go('pastrec')}
 function pastV(){const {m,text}=ui.pv;CP=[];
   return `<div class="grid g2 np" style="margin-bottom:8px"><button onclick="openView('hist')">지난 기록지로</button><button onclick="go('home')">메뉴로</button></div><h1>${esc(gameName(m))}</h1><p class="mu">${esc(dt(m.d||''))}</p>${term(text)}
 `}
 function openPast(i){showText(PAST[i],PAST[i].text)}
-function openLocal(i){const h=D.history[i],g=D.game;if(g&&g.over&&g.id===h.id&&(g.sync||{}).s!=='ok'){ui.ro=0;go('record')}else showText(h,sheetText(h))}
+function openLocal(i){const h=D.history[i];if(!h)return;
+  dlg(`<p style="margin:0 0 4px;font-size:17px;font-weight:800">${esc(dt(h.d||''))} · ${esc(gameName(h))}</p><p class="mu" style="margin:0 0 12px">아직 스프레드시트에 반영 안 된 경기 · 이 폰에만 있음</p>
+<div class="grid"><button onclick="dlgClose();viewLocal(${i})">기록지 보기</button><button class="p" onclick="syncSheet(D.history[${i}])">몇 차전 정하고 반영</button><button class="d" onclick="delLocal(${i})">이 폰에서 삭제</button><button onclick="dlgClose()">닫기</button></div>`)}
+function viewLocal(i){const h=D.history[i];try{showText(h,sheetText(h))}catch(e){note('기록지를 열지 못했습니다: '+esc(e.message))}}
+function delLocal(i){const h=D.history[i];
+  ask(`<b>${esc(dt(h.d||''))} ${esc(gameName(h))}</b> 기록을 이 폰에서 지울까요?<br><small class="mu">스프레드시트에는 영향 없습니다. 지우면 되돌릴 수 없습니다.</small>`,()=>{
+    D.history.splice(i,1);if(D.game&&D.game.over&&D.game.id===h.id)D.game=null;save();render();toast('삭제했습니다')},'삭제')}
 function openSrv(k){toast('기록지 여는 중…');getJ('get='+encodeURIComponent(k)).then(j=>{if(!j.ok)throw new Error(j.error);const r=j.rec;showText(r,r.text||sheetText(Object.assign({over:true},r)))}).catch(e=>note('기록지를 열지 못했습니다: '+esc(e.message)))}
 function render(){const o=document.getElementById('plist'),sy=o?o.scrollTop:0;
   const v={home,view:viewV,pastrec:()=>ui.pv?pastV():home(),players:playersV,setup:()=>setup?setupV():home(),game:()=>D.game&&!D.game.over?gameV():home(),
