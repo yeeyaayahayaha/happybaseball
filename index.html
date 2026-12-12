@@ -209,6 +209,9 @@ const dt=d=>d.replace(/-/g,'.'),dayTxt=d=>dt(d)+'.'+'일월화수목금토'[new 
 const LAB={1:'안타',2:'2루타',3:'3루타',4:'홈런',BB:'볼넷',HB:'데드볼',E:'실책',K:'삼진',G:'땅볼',F:'뜬공'};
 const hd=(g,p)=>`${g.inning}회${g.half?'말':'초'} ${p} ${g.names[g.teams[1-g.half].pitcher]}`;
 const scTxt=g=>`<${tot(g,0)}:${tot(g,1)}>`;
+// 지금 칠 타자 순번 (빠진 선수는 건너뜀 → 남은 선수 원래 번호 그대로 번갈아 침)
+function curIx(g,k){const t=g.teams[k],L=t.lineup.length,o=t.out||[];let i=g.bat[k]%L;for(let n=0;n<L&&o.includes(t.lineup[i]);n++)i=(i+1)%L;return i}
+const isOut=(t,i)=>(t.out||[]).includes(i),tnm=t=>t.c==='red'?'레드':'블루';
 function snap(){undo.push(JSON.stringify(D.game));if(undo.length>40)undo.shift();redo=[]}
 function ensure(g){if(g.score[g.half][g.inning-1]==null)g.score[g.half][g.inning-1]=0}
 function scoreRun(g,r,rbi,b){const c=g.st[g.teams[1-g.half].pitcher];g.st[r.p].R++;c.pr++;c.os=0;if(!r.u){const s=g.st[r.pit];s.per++;const k=Math.floor(s.po/2);s.eb[k]=(s.eb[k]||0)+1}RUNS.push(r);g.score[g.half][g.inning-1]++;if(rbi){g.st[b].RBI++;RB++}}
@@ -235,7 +238,7 @@ function after(){const g=D.game;
   if(!g.over&&g.half===1&&g.inning===g.innings&&tot(g,1)>tot(g,0))finish();
   save();if(g.over)toRecord();render()}
 function play(t){const g=D.game;if(g.over)return;snap();ensure(g);RUNS=[];RB=0;
-  const a=g.half,d=1-a,tm=g.teams[a],ix=g.bat[a]%tm.lineup.length,b=tm.lineup[ix],p=g.teams[d].pitcher,B=g.st[b],P=g.st[p];
+  const a=g.half,d=1-a,tm=g.teams[a],ix=curIx(g,a),b=tm.lineup[ix],p=g.teams[d].pitcher,B=g.st[b],P=g.st[p];
   const me={p:b,pit:p,u:t==='E'?1:0};let isOut=false;B.PA++;
   const hit=n=>{B.AB++;B.H++;P.ph++;if(n===2)B.D++;if(n===3)B.T++;if(n===4){B.HR++;P.phr++}
     const nb=[null,null,null];
@@ -251,7 +254,7 @@ function play(t){const g=D.game;if(g.over)return;snap();ensure(g);RUNS=[];RB=0;
   else if(t==='E'){B.AB++;B.E++;force(0)}
   else if(t==='K'){B.AB++;B.K++;P.pk++;isOut=true}
   else if(t==='G'||t==='F'){B.AB++;isOut=true}
-  g.bat[a]++;
+  g.bat[a]=ix+1;
   g.log.push(`${ix+1}.${g.names[b]}-${LAB[t]}${runTxt(g,b)}`);
   if(t===4)pushSc(g);   // 홈런 뒤에는 점수 표시
   const slam=t===4&&RUNS.length===4;
@@ -267,25 +270,41 @@ function chgP(i){const g=D.game,d=1-g.half;snap();const o=g.st[g.teams[d].pitche
   ui.modal=null;save();render();flash('투수교체 '+g.names[i])}
 /* 늦게 온 선수: 타순 맨 뒤에 추가 */
 function addLate(){const g=D.game;ui.modal=null;render();
-  const inG=new Set(g.teams.flatMap(t=>t.lineup.map(i=>g.names[i])));
+  const inG=new Set(g.teams.flatMap(t=>t.lineup.filter(i=>!isOut(t,i)).map(i=>g.names[i])));
   const c=D.players.filter(n=>n&&!inG.has(n));
   dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">늦게 온 선수 추가</p>
 <div class="card grid g2" style="margin:0 0 10px;align-items:center">
-<div class="mu">팀</div><select id="lt">${g.teams.map((t,k)=>`<option value="${k}">${t.c==='red'?'레드':'블루'} (${k?'후공':'선공'})</option>`).join('')}</select>
+<div class="mu">팀</div><select id="lt">${g.teams.map((t,k)=>`<option value="${k}">${tnm(t)}팀</option>`).join('')}</select>
 <div class="mu">선수</div><select id="ln" onchange="document.getElementById('lnn').style.display=this.value==='+'?'block':'none'">${c.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="+">+ 새 이름 직접 입력</option></select></div>
 <input id="lnn" placeholder="새 선수 이름" maxlength="20" style="display:${c.length?'none':'block'}">
-<p class="mu" style="margin:8px 0 0">그 팀 타순 맨 뒤에 들어갑니다.</p>
+<p class="mu" style="margin:8px 0 0">그 팀 타순 맨 뒤에 들어갑니다. 빠졌던 선수는 원래 자리로 돌아갑니다.</p>
 <div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="lateGo()">추가</button></div>`)}
 function lateGo(){const g=D.game,k=+document.getElementById('lt').value,sel=document.getElementById('ln').value;
   const name=(sel==='+'?document.getElementById('lnn').value:sel).trim();
   if(!name)return toast('이름을 입력하세요');
+  const bk=g.teams.findIndex(t=>t.lineup.some(i=>g.names[i]===name&&isOut(t,i)));
+  if(bk>=0){const t=g.teams[bk],i=g.names.indexOf(name),n=t.lineup.indexOf(i)+1;snap();t.out=t.out.filter(x=>x!==i);dlgClose();save();render();return flash(name+' 복귀',tnm(t)+' '+n+'번 원래 자리로 돌아갔습니다')}
   if(g.teams.some(t=>t.lineup.some(i=>g.names[i]===name)))return toast('이미 경기에 있는 선수입니다');
   if(!D.players.includes(name))D.players.push(name);
   snap();let i=g.names.indexOf(name);if(i<0){g.names.push(name);i=g.names.length-1}
   const t=g.teams[k];g.bat[k]=g.bat[k]%t.lineup.length;t.lineup.push(i);g.st[i]=blank();
-  g.log.push(`선수 추가 ${name} (${t.c==='red'?'레드':'블루'} ${t.lineup.length}번)`);
   g.log[4]=g.teams[0].lineup.map(j=>g.names[j]).join(' ')+' vs '+g.teams[1].lineup.map(j=>g.names[j]).join(' ');
   dlgClose();save();render();flash(name+' 추가',(t.c==='red'?'레드':'블루')+' '+t.lineup.length+'번 타자로 들어갔습니다')}
+/* 중간에 빠진 선수: 타순에서 건너뜀 (번호는 그대로) */
+function remP(){const g=D.game;ui.modal=null;render();
+  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">빠지는 선수 선택</p>
+${g.teams.map((t,k)=>`<div class="mu" style="margin:6px 0 4px">${tnm(t)}팀</div><div class="grid g3">${t.lineup.map((i,j)=>isOut(t,i)?'':`<button onclick="remGo(${k},${i})">${j+1}번 ${esc(g.names[i])}</button>`).join('')}</div>`).join('')}
+<p class="mu" style="margin:10px 0 0">빠진 선수 차례는 건너뛰고 남은 선수가 원래 번호 그대로 칩니다.</p>
+<button style="width:100%;margin-top:12px" onclick="dlgClose()">취소</button>`)}
+function remGo(k,i){const g=D.game,t=g.teams[k];
+  if(t.lineup.filter(x=>!isOut(t,x)).length<=1)return toast('팀에 최소 1명은 남아야 합니다');
+  snap();t.out=(t.out||[]).concat(i);const n=t.lineup.indexOf(i)+1;save();
+  if(t.pitcher===i){const c=t.lineup.filter(x=>!isOut(t,x));
+    return dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">${esc(g.names[i])} 선수가 투수였습니다.<br>새 투수를 고르세요</p><div class="grid g3">${c.map(x=>`<button onclick="newPit(${k},${x})">${esc(g.names[x])}</button>`).join('')}</div>`)}
+  dlgClose();render();flash(g.names[i]+' 빠짐',tnm(t)+' '+n+'번 차례는 건너뜁니다')}
+function newPit(k,i){const g=D.game,t=g.teams[k];t.pitcher=i;g.st[i].pitched=1;
+  if(k===1-g.half)g.log.push('투수교체 '+g.names[i]);
+  dlgClose();save();render();flash('투수교체 '+g.names[i])}
 function endGame(){ui.modal=null;render();ask('지금 경기를 종료하고 기록지를 만들까요?',()=>{finish();save();toRecord();render()},'경기 종료')}
 
 /* ---------- 경기 화면 ---------- */
@@ -301,15 +320,15 @@ function sbd(g,a){const n=g.innings,rng=Array.from({length:n},(_,i)=>i+1);
     h+=`<div class="c rr">${tot(g,k)}</div><div class="c yy">${ts(k,'H')}</div><div class="c yy">${ts(k,'HR')}</div><div class="c yy">${ts(k,'BB')}</div>`});
   return h+'</div></div>'}
 function gameV(){const g=D.game,N=g.names;ensure(g);CP=[];
-  const a=g.half,d=1-a,tm=g.teams[a],fm=g.teams[d],ix=g.bat[a]%tm.lineup.length,b=tm.lineup[ix];
+  const a=g.half,d=1-a,tm=g.teams[a],fm=g.teams[d],ix=curIx(g,a),b=tm.lineup[ix];
   const R=g.teams.findIndex(t=>t.c==='red'),Bl=1-R,nm=c=>c==='red'?'RED':'BLUE';
   const run=i=>g.bases[i]?`<i class="bz b${i+1}"></i><span class="rn b${i+1}">${esc(N[g.bases[i].p])}</span>`:'';
   const row=(k,i,j)=>{const s=g.st[i];
     const pl=s.pitched?`<div>투 ${ip(s.po)}이닝 ${s.ph}피안타 ${s.phr}피홈런 ${s.pbb}볼넷 ${s.pk}삼진 ${s.pr}실점 ${s.per}자책${holdOf(s)?' · 홀드':''}</div>`:'';
-    return `<div class="row ${g.teams[k].c}${k===a&&j===ix?' cur':''}"><div class="nm">${esc(N[i])}<small>${j+1}번${k===d&&g.teams[k].pitcher===i?' · 투수':''}</small></div><div class="st"><div>타 ${s.PA}타석 ${s.AB}타수 ${s.H}안타 ${s.HR}홈런 ${s.RBI}타점 ${s.BB}볼넷 ${s.K}삼진</div>${pl}</div></div>`};
+    return `<div class="row ${g.teams[k].c}${k===a&&j===ix?' cur':''}"${isOut(g.teams[k],i)?' style="opacity:.45"':''}><div class="nm">${esc(N[i])}<small>${j+1}번${isOut(g.teams[k],i)?' · 빠짐':''}${k===d&&g.teams[k].pitcher===i?' · 투수':''}</small></div><div class="st"><div>타 ${s.PA}타석 ${s.AB}타수 ${s.H}안타 ${s.HR}홈런 ${s.RBI}타점 ${s.BB}볼넷 ${s.K}삼진</div>${pl}</div></div>`};
   const list=[R,Bl].map(k=>`<div class="th ${g.teams[k].c}">${nm(g.teams[k].c)} ${k===a?'· 공격 중':'· 수비'}</div>`+g.teams[k].lineup.map((i,j)=>row(k,i,j)).join('')).join('');
-  const modal=ui.modal==='pitch'?`<div class="mo" onclick="setModal(null)"><div class="mc" onclick="event.stopPropagation()"><b>교체할 투수 선택 (${nm(fm.c)})</b><div class="grid g3" style="margin-top:10px">${fm.lineup.filter(i=>i!==fm.pitcher).map(i=>`<button onclick="chgP(${i})">${esc(N[i])}</button>`).join('')||'<span class="mu">교체할 선수가 없습니다</span>'}</div></div></div>`
-   :ui.modal==='menu'?`<div class="mo" onclick="setModal(null)"><div class="mc grid" onclick="event.stopPropagation()"><button class="p" onclick="setModal('pitch')">투수교체</button><button onclick="addLate()">선수 추가</button><button onclick="go('home')">홈으로</button><button class="d" onclick="endGame()">경기 종료 · 기록지 만들기</button><button onclick="setModal(null)">닫기</button></div></div>`:'';
+  const modal=ui.modal==='pitch'?`<div class="mo" onclick="setModal(null)"><div class="mc" onclick="event.stopPropagation()"><b>교체할 투수 선택 (${nm(fm.c)})</b><div class="grid g3" style="margin-top:10px">${fm.lineup.filter(i=>i!==fm.pitcher&&!isOut(fm,i)).map(i=>`<button onclick="chgP(${i})">${esc(N[i])}</button>`).join('')||'<span class="mu">교체할 선수가 없습니다</span>'}</div></div></div>`
+   :ui.modal==='menu'?`<div class="mo" onclick="setModal(null)"><div class="mc grid" onclick="event.stopPropagation()"><button class="p" onclick="setModal('pitch')">투수교체</button><button onclick="addLate()">선수 추가</button><button onclick="remP()">선수 빼기</button><button onclick="go('home')">홈으로</button><button class="d" onclick="endGame()">경기 종료 · 기록지 만들기</button><button onclick="setModal(null)">닫기</button></div></div>`:'';
   const B=(t,l)=>`<button onclick="play(${typeof t==='number'?t:"'"+t+"'"})">${l}</button>`;
   const tab=ui.tab||'in';
   const body=tab==='rec'?`<div id="plist">${list}</div>`:tab==='log'?`<div class="lg" id="glog">${term(g.log.join('\n').replace(/^\n+/,''))}</div>`:`<div class="inp"><div class="ttl">행복야구 리그 · 타격 결과</div><div class="cb">현재 타자 ${esc(N[b])} (${ix+1}번)</div>
