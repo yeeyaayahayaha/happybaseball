@@ -95,12 +95,13 @@ button.chip.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
 .prow{display:flex;gap:8px;margin-bottom:8px}.prow button{flex:none;width:44px;padding:0}
 button.plus{width:100%;font-size:26px;padding:6px;border-style:dashed;color:var(--mu)}
 /* 기록 보기 탭 + 시트 표 */
-.vtab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#dfe3e8;padding:6px;border-radius:12px;margin-bottom:18px}
+.vtab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#dfe3e8;padding:6px;border-radius:12px;margin-bottom:28px}
 .vtab button{border:0;background:none;padding:15px 2px;font-size:16px;font-weight:700;color:var(--mu);border-radius:7px}
 .ssel{display:block;width:100%;margin-bottom:10px;padding:14px 44px 14px 16px;font-size:18px;font-weight:700;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2314213d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;border:1px solid var(--bd);border-radius:8px;-webkit-appearance:none;appearance:none}
-.hm.vw{justify-content:flex-start;padding-top:12svh;box-sizing:border-box}
-.vw .logo{width:min(46vw,190px);margin-bottom:10px}.vw h1{text-align:center;margin:0 0 16px}
-.vw .grid{gap:12px}.vw .grid button{padding:16px;font-size:16px}
+.hm.vw{justify-content:flex-start;padding-top:8svh;box-sizing:border-box}
+.vw .logo{width:min(46vw,190px);margin-bottom:18px}.vw h1{text-align:center;margin:0 0 24px}
+.vw .ssel{margin-bottom:18px}
+.vw .grid{gap:18px}.vw .grid button{padding:16px;font-size:16px}
 .vtab button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .gs{overflow-x:auto;border:1px solid var(--bd);border-radius:8px;background:#fff}
 .gs table{font-size:12px;width:auto;min-width:100%}
@@ -403,9 +404,9 @@ function loadTab(){if(ui.vt!=='hist')return;ui.he='';
 const sheetUrl=(k,mode)=>{const x=k==='season'?SEASONS[ui.vs||CUR_SEASON]:SHEETS[k];return `https://docs.google.com/spreadsheets/d/${x.id}/${mode}#gid=${x.gid}`};
 function viewV(){const t=ui.vt;
   const ss=t==='season'?`<select class="ssel" onchange="ui.vs=+this.value;render()">${Object.keys(SEASONS).map(n=>`<option value="${n}" ${+n===(ui.vs||CUR_SEASON)?'selected':''}>시즌 ${n}</option>`).join('')}</select>`:'';
-  const body=t==='hist'?histBody():ss+`<a class="btn np" style="display:block;text-align:center;padding:20px;border:0;border-radius:10px;background:var(--gr);color:#fff;font-size:18px;font-weight:700;text-decoration:none" href="${sheetUrl(t,'preview')}" target="_blank" rel="noopener">스프레드시트 보기</a><p class="mu" style="text-align:center;margin-top:10px">${{career:'통산',season:'시즌 '+(ui.vs||CUR_SEASON),series:'행복시리즈'}[t]} 기록표가 새 창에서 보기 전용으로 열립니다</p>`;
+  const body=t==='hist'?histBody():ss+`<a class="btn np" style="display:block;text-align:center;padding:20px;border:0;border-radius:10px;background:var(--gr);color:#fff;font-size:18px;font-weight:700;text-decoration:none" href="${sheetUrl(t,'preview')}" target="_blank" rel="noopener">스프레드시트 보기</a><p class="mu" style="text-align:center;margin-top:14px">${{career:'통산',season:'시즌 '+(ui.vs||CUR_SEASON),series:'행복시리즈'}[t]} 기록표가 새 창에서 보기 전용으로 열립니다</p>`;
   return `<div class="hm vw"><div class="logo" role="img" aria-label="행복야구 로고"></div><h1>기록 보기</h1><div class="vtab">${VT.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="setVt('${k}')">${l}</button>`).join('')}</div>
-${body}<div class="grid" style="margin-top:18px"><button onclick="go('home')">메뉴로</button></div></div>`}
+${body}<div class="grid" style="margin-top:34px"><button onclick="go('home')">메뉴로</button></div></div>`}
 /* 지난 경기: 앱에 들어있는 것(PAST) + 서버에 저장된 것 + 이 폰에서 아직 반영 안 한 것 */
 function histBody(){
   const items=PAST.map((m,i)=>({m,src:'p',i}));
