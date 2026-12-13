@@ -359,12 +359,12 @@ async function doSync(api,pw,g){g=g||D.game;g.id=g.id||Date.now().toString(36);g
   if(screen!=='record'){note(g.sync.s==='ok'?'✔ 반영 완료':esc(g.sync.msg));if(screen==='view')loadTab()}}
 let SY=null,SYPW='';
 function syncSheet(h){const g=h||D.game,api=SHEET_API||D.api;if(!g||!g.over)return;if(!api)return urlDlg();SY=g;
-  if(g.practice)return ask('연습용 스프레드시트에 반영할까요?<br><small class="mu">비밀번호 없이 연습 시트에만 들어갑니다</small>',()=>doSync(api,'',g),'반영하기');
-  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">관리자 비밀번호</p>
-<input id="adpw" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 비밀번호" onkeydown="if(event.key==='Enter')pwNext()">
-<div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="pwNext()">다음</button></div>`);
+  dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">관리자 비밀번호${g.practice?' · 연습 시트에 반영':''}</p>
+<input id="adpw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 비밀번호" onkeydown="if(event.key==='Enter')pwNext()">
+<div class="grid g2" style="margin-top:12px"><button onclick="dlgClose()">취소</button><button class="p" onclick="pwNext()">${g.practice?'반영하기':'다음'}</button></div>`);
   setTimeout(()=>{const x=document.getElementById('adpw');if(x)x.focus()},50)}
 function pwNext(){const x=document.getElementById('adpw'),pw=x?x.value.trim():'';if(!pw)return toast('비밀번호를 입력하세요');SYPW=pw;
+  if(SY.practice){dlgClose();return doSync(SHEET_API||D.api,pw,SY)}   // 연습은 몇 차전 선택 없이 바로
   const g=SY,kind=g.series?'S':String(g.season);
   dlg(`<p style="margin:0 0 10px;font-size:17px;font-weight:800">몇 차전인지 선택 후 반영</p>
 <div class="card grid g2" style="margin:0 0 10px;align-items:center">
