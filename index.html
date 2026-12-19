@@ -81,7 +81,8 @@ button.chip.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
 .sb .c.rr{color:#ff6a1f}.sb .c.yy{color:#ffe600}
 .tabs{flex:none;display:flex;background:#1d232b}
 .tabs button{flex:1;border:0;border-radius:0;background:none;color:#9aa4b2;font-weight:800;padding:12px 2px;font-size:14px}
-.lg{flex:1;overflow-y:auto;background:#0f1115;padding:6px}
+.lg{flex:1;overflow-y:auto;background:#0f1115;padding:6px;display:flex;flex-direction:column}
+.lta{flex:1;min-height:50vh;width:100%;box-sizing:border-box;background:#0f1115;color:#e6edf3;border:1px solid #2a313b;border-radius:8px;padding:10px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;resize:none}
 #flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(20,33,61,.95);color:#fff;padding:18px 26px;border-radius:16px;font-size:16px;z-index:200;pointer-events:none;opacity:0;text-align:center;max-width:86vw;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 #flash b{display:block;font-size:24px;margin-bottom:4px}
 #flash.on{animation:fl 1.4s ease forwards}
@@ -352,15 +353,13 @@ function sheetText(h){const L=[dt(h.d)+' '+gameName(h),''];
   return L.join('\n')}
 function term(text){CP.push(text);const k=CP.length-1;
   return `<div class="term">${text.split('\n').map((l,i)=>`<div><i>${i+1}</i>${esc(l)||'&nbsp;'}</div>`).join('')}</div><button class="np" style="margin:8px 0" onclick="copyT(${k})">텍스트 복사</button>`}
-// 경기 기록: 줄을 누르면 고치기 · 지우기
-function logEd(g){let s=0;while(s<g.log.length&&!g.log[s])s++;CP.push(g.log.slice(s).join('\n'));const k=CP.length-1;
-  return `<p class="mu" style="margin:2px 4px 6px;color:#9aa4b2">고칠 줄을 누르세요</p><div class="term">${g.log.slice(s).map((l,j)=>`<div onclick="editLn(${s+j})" style="cursor:pointer"><i>${j+1}</i>${esc(l)||'&nbsp;'}</div>`).join('')}</div><button class="np" style="margin:8px 0" onclick="copyT(${k})">텍스트 복사</button>`}
-function editLn(i){const g=D.game;dlg(`<p style="margin:0 0 8px;font-size:17px;font-weight:800">기록 줄 고치기</p><input id="lnv" value="${esc(g.log[i])}" autocapitalize="off" spellcheck="false">
-<p class="mu" style="margin:8px 0 0">글만 바뀝니다. 선수 기록 숫자가 틀렸으면 되돌리기로 고치세요.</p>
-<div class="grid g3" style="margin-top:12px"><button class="d" onclick="lnSet(${i},null)">줄 삭제</button><button onclick="dlgClose()">취소</button><button class="p" onclick="lnSet(${i},document.getElementById('lnv').value)">저장</button></div>`)}
-function lnSet(i,v){const g=D.game;snap();if(v===null)g.log.splice(i,1);else g.log[i]=v.trim();
-  g.hi=0;for(let j=g.log.length-1;j>0;j--)if(/^\d+회[초말] /.test(g.log[j])){if(!g.log[j-1])g.hi=j;break}
-  dlgClose();save();render();flash(v===null?'줄 삭제':'수정 완료')}
+// 경기 기록: 메모장처럼 바로 타이핑해서 고치기
+function logEd(g){let s=0;while(s<g.log.length&&!g.log[s])s++;const t=g.log.slice(s).join('\n');CP.push(t);const k=CP.length-1;
+  return `<textarea id="glt" class="lta" spellcheck="false" autocapitalize="off" autocomplete="off" onfocus="ui.ls=JSON.stringify(D.game)" oninput="ltIn(this.value)">${esc(t)}</textarea><button class="np" style="margin:8px 0;flex:none" onclick="copyT(${k})">텍스트 복사</button>`}
+function ltIn(v){const g=D.game;if(ui.ls){undo.push(ui.ls);if(undo.length>40)undo.shift();redo=[];ui.ls=null}
+  let s=0;while(s<g.log.length&&!g.log[s])s++;g.log=g.log.slice(0,s).concat(v.split('\n'));CP[CP.length-1]=v;
+  g.hi=0;for(let j=g.log.length-1;j>0;j--)if(/^\d+회[초말] /.test(g.log[j])){if(!g.log[j-1]&&j===g.log.length-1)g.hi=j;break}
+  save()}
 function copyT(k){const x=CP[k],f=()=>{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('복사했어요')};
   navigator.clipboard?navigator.clipboard.writeText(x).then(()=>toast('복사했어요'),f):f()}
 async function doSync(api,pw,g){g=g||D.game;g.id=g.id||Date.now().toString(36);g.sync={s:'busy'};render();
@@ -455,7 +454,7 @@ function render(){const o=document.getElementById('plist'),sy=o?o.scrollTop:0;
   const v={home,view:viewV,pastrec:()=>ui.pv?pastV():home(),players:playersV,setup:()=>setup?setupV():home(),game:()=>D.game&&!D.game.over?gameV():home(),
     record:()=>{const h=ui.ro?ui.view:D.game;return h&&h.over?sheet(h):home()}};
   $.className=screen==='game'?'full':'';$.innerHTML=(v[screen]||home)();
-  const gl=document.getElementById('glog');if(gl)gl.scrollTop=gl.scrollHeight;
+  const gl=document.getElementById('glog');if(gl)gl.scrollTop=gl.scrollHeight;const ta=document.getElementById('glt');if(ta)ta.scrollTop=ta.scrollHeight;
   const l=document.getElementById('plist');
   if(l){l.scrollTop=sy;const c=l.querySelector('.cur');
     if(c&&(c.offsetTop<l.scrollTop+30||c.offsetTop+c.offsetHeight>l.scrollTop+l.clientHeight))l.scrollTop=c.offsetTop-(l.clientHeight-c.offsetHeight)/2}}
