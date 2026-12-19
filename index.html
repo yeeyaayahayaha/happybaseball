@@ -81,8 +81,8 @@ button.chip.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
 .sb .c.rr{color:#ff6a1f}.sb .c.yy{color:#ffe600}
 .tabs{flex:none;display:flex;background:#1d232b}
 .tabs button{flex:1;border:0;border-radius:0;background:none;color:#9aa4b2;font-weight:800;padding:12px 2px;font-size:14px}
-.lg{flex:1;overflow-y:auto;background:#0f1115;padding:6px;display:flex;flex-direction:column}
-.lta{flex:1;min-height:50vh;width:100%;box-sizing:border-box;background:#0f1115;color:#e6edf3;border:1px solid #2a313b;border-radius:8px;padding:10px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;resize:none}
+.lg{flex:1;min-height:0;overflow:hidden;background:#0f1115;padding:6px;display:flex;flex-direction:column}
+.lta{flex:1;min-height:120px;width:100%;box-sizing:border-box;background:#0f1115;color:#e6edf3;border:1px solid #2a313b;border-radius:8px;padding:10px;font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;resize:none}
 #flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(20,33,61,.95);color:#fff;padding:18px 26px;border-radius:16px;font-size:16px;z-index:200;pointer-events:none;opacity:0;text-align:center;max-width:86vw;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 #flash b{display:block;font-size:24px;margin-bottom:4px}
 #flash.on{animation:fl 1.4s ease forwards}
@@ -156,7 +156,8 @@ function note(m){dlg(`<p style="margin:0 0 14px;font-size:16px;line-height:1.5">
 function flash(t,m){let x=document.getElementById('flash');if(!x){x=document.createElement('div');x.id='flash';document.body.appendChild(x)}
   x.innerHTML=`<b>${esc(t)}</b>${esc(m||'적용되었습니다')}`;x.classList.remove('on');void x.offsetWidth;x.classList.add('on')}
 function toast(m){let x=document.getElementById('toast');if(!x){x=document.createElement('div');x.id='toast';x.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#14213d;color:#fff;padding:10px 18px;border-radius:99px;z-index:99;font-size:14px';document.body.appendChild(x)}x.textContent=m;x.style.display='block';clearTimeout(x._t);x._t=setTimeout(()=>x.style.display='none',1600)}
-function setTab(x){ui.tab=x;render()}
+function setTab(x){if(ui.tab==='log'&&x!=='log'&&ui.ld!=null)return dlg(`<p style="margin:0 0 14px;font-size:16px;line-height:1.5">고친 기록을 아직 적용하지 않았습니다.</p><div class="grid g3"><button class="d" onclick="ui.ld=null;dlgClose();setTab('${x}')">버리기</button><button onclick="dlgClose()">취소</button><button class="p" onclick="dlgClose();logApply();if(ui.ld==null)setTab('${x}')">적용</button></div>`);
+  ui.tab=x;render()}
 function setModal(m){ui.modal=m;render()}
 function go(s,mode){if(mode==='r')history.replaceState({s},'');else if(s!==screen)history.pushState({s},'');screen=s;ui.modal=null;render();window.scrollTo(0,0)}
 function toRecord(){screen='record';history.replaceState({s:'record'},'')}
@@ -210,7 +211,7 @@ function beginGame(){const s=setup;
   const st={};teams.forEach(t=>t.lineup.forEach(i=>st[i]=blank()));
   teams.forEach(t=>st[t.pitcher].pitched=1);
   D.game={teams,names:D.players.slice(),innings:s.innings,inning:1,half:0,outs:0,bases:[null,null,null],bat:[0,0],score:[[],[]],st,over:false,d:s.d,series:s.series,season:s.season,no:s.no,id:Date.now().toString(36),sp:[0,0],hp:'',hi:0,practice:!!s.practice,log:[dayTxt(s.d)+(s.series?' 행복시리즈':''),'',s.practice?'연습 경기':s.series?s.no+'차전':'시즌 '+s.season+' - '+s.no+'차전','',teams[0].lineup.map(i=>D.players[i]).join(' ')+' vs '+teams[1].lineup.map(i=>D.players[i]).join(' ')]};startHalf(D.game);
-  undo=[];redo=[];save();go('game','r')}
+  undo=[];redo=[];ui.ld=null;save();go('game','r')}
 
 /* ---------- 경기 로직 ---------- */
 let RUNS=[],RB=0,CP=[];
@@ -247,8 +248,8 @@ function endHalf(){const g=D.game;pushSc(g,1);g.bases=[null,null,null];g.outs=0;
 function after(){const g=D.game;
   if(!g.over&&g.half===1&&g.inning===g.innings&&tot(g,1)>tot(g,0))finish();
   save();if(g.over)toRecord();render()}
-function play(t){const g=D.game;if(g.over)return;snap();ensure(g);RUNS=[];RB=0;
-  const a=g.half,d=1-a,tm=g.teams[a],ix=curIx(g,a),b=tm.lineup[ix],p=g.teams[d].pitcher,B=g.st[b],P=g.st[p];
+function play(t,rp){const g=D.game;if(g.over)return;if(!rp)snap();ensure(g);RUNS=[];RB=0;
+  const a=g.half,d=1-a,tm=g.teams[a],ix=rp?tm.lineup.indexOf(rp.b):curIx(g,a),b=tm.lineup[ix],p=g.teams[d].pitcher,B=g.st[b],P=g.st[p];
   const me={p:b,pit:p,u:t==='E'?1:0};let isOut=false;B.PA++;
   const hit=n=>{B.AB++;B.H++;P.ph++;if(n===2)B.D++;if(n===3)B.T++;if(n===4){B.HR++;P.phr++}
     const nb=[null,null,null];
@@ -268,13 +269,14 @@ function play(t){const g=D.game;if(g.over)return;snap();ensure(g);RUNS=[];RB=0;
   g.log.push(`${ix+1}.${g.names[b]}-${LAB[t]}${runTxt(g,b)}`);
   if(t===4)pushSc(g);   // 홈런 뒤에는 점수 표시
   const slam=t===4&&RUNS.length===4;
-  if(isOut){g.outs++;P.po++;if('hd' in P){P.os++;if(P.os>=4)P.hd=1}if(g.outs>=2)endHalf()}
+  if(isOut){g.outs++;P.po++;if('hd' in P){P.os++;if(P.os>=4)P.hd=1}if(g.outs>=2&&!rp)endHalf()}
+  if(rp)return;
   after();
   flash(g.names[b]+' '+LAB[t],g.over?'적용 · 경기 종료':g.half!==a?'적용 · 공수교대':'적용되었습니다');
   if(slam&&!g.over)ask('만루홈런을 맞았습니다.<br>투수를 교체할까요?',()=>setModal('pitch'),'투수 교체');
   else if(!g.over&&g.half!==a&&g.inning>=3){const f=g.teams[1-g.half];ask(`${g.inning}회${g.half?'말':'초'} · ${tnm(f)} 투수 ${esc(g.names[f.pitcher])}<br>투수를 교체할까요?`,()=>setModal('pitch'),'투수 교체')}}
-function undoLast(){if(!undo.length)return toast('되돌릴 기록이 없습니다');redo.push(JSON.stringify(D.game));D.game=JSON.parse(undo.pop());save();render();flash('되돌리기','마지막 입력을 취소했습니다')}
-function redoLast(){if(!redo.length)return toast('앞으로 갈 기록이 없습니다');undo.push(JSON.stringify(D.game));D.game=JSON.parse(redo.pop());save();if(D.game.over)toRecord();render();flash('앞으로가기','취소한 입력을 다시 적용했습니다')}
+function undoLast(){ui.ld=null;if(!undo.length)return toast('되돌릴 기록이 없습니다');redo.push(JSON.stringify(D.game));D.game=JSON.parse(undo.pop());save();render();flash('되돌리기','마지막 입력을 취소했습니다')}
+function redoLast(){ui.ld=null;if(!redo.length)return toast('앞으로 갈 기록이 없습니다');undo.push(JSON.stringify(D.game));D.game=JSON.parse(redo.pop());save();if(D.game.over)toRecord();render();flash('앞으로가기','취소한 입력을 다시 적용했습니다')}
 function chgP(i){const g=D.game,d=1-g.half;snap();const o=g.st[g.teams[d].pitcher];if(o)o.os=0;g.teams[d].pitcher=i;g.st[i].pitched=1;
   const L=g.hp==='선발투수'?'선발투수':'투수교체';
   if(g.log.length-1===g.hi)g.log[g.hi]=hd(g,L);else g.log.push('투수교체 '+g.names[i]);
@@ -353,13 +355,39 @@ function sheetText(h){const L=[dt(h.d)+' '+gameName(h),''];
   return L.join('\n')}
 function term(text){CP.push(text);const k=CP.length-1;
   return `<div class="term">${text.split('\n').map((l,i)=>`<div><i>${i+1}</i>${esc(l)||'&nbsp;'}</div>`).join('')}</div><button class="np" style="margin:8px 0" onclick="copyT(${k})">텍스트 복사</button>`}
-// 경기 기록: 메모장처럼 바로 타이핑해서 고치기
-function logEd(g){let s=0;while(s<g.log.length&&!g.log[s])s++;const t=g.log.slice(s).join('\n');CP.push(t);const k=CP.length-1;
-  return `<textarea id="glt" class="lta" spellcheck="false" autocapitalize="off" autocomplete="off" onfocus="ui.ls=JSON.stringify(D.game)" oninput="ltIn(this.value)">${esc(t)}</textarea><button class="np" style="margin:8px 0;flex:none" onclick="copyT(${k})">텍스트 복사</button>`}
-function ltIn(v){const g=D.game;if(ui.ls){undo.push(ui.ls);if(undo.length>40)undo.shift();redo=[];ui.ls=null}
-  let s=0;while(s<g.log.length&&!g.log[s])s++;g.log=g.log.slice(0,s).concat(v.split('\n'));CP[CP.length-1]=v;
-  g.hi=0;for(let j=g.log.length-1;j>0;j--)if(/^\d+회[초말] /.test(g.log[j])){if(!g.log[j-1]&&j===g.log.length-1)g.hi=j;break}
-  save()}
+// 경기 기록: 메모장처럼 고친 뒤 '적용' → 글대로 경기를 처음부터 다시 계산
+function logEd(g){let s=0;while(s<g.log.length&&!g.log[s])s++;const t=ui.ld!=null?ui.ld:g.log.slice(s).join('\n');CP.push(t);const k=CP.length-1;
+  return `<textarea id="glt" class="lta" spellcheck="false" autocapitalize="off" autocomplete="off" oninput="ui.ld=this.value;CP[${k}]=this.value;document.getElementById('lap').disabled=false">${esc(t)}</textarea>
+<div class="grid g2" style="margin:8px 0;flex:none"><button class="np" onclick="copyT(${k})">텍스트 복사</button><button class="p" id="lap" onclick="logApply()" ${ui.ld!=null?'':'disabled'}>적용</button></div>`}
+function logApply(){const v=ui.ld;if(v==null)return;const r=replay(v);if(r)return note(esc(r).replace(/\n/g,'<br>'));ui.ld=null;save();if(D.game.over)toRecord();render();flash('적용 완료','기록 글대로 다시 계산했습니다')}
+// 글을 한 줄씩 읽어 경기를 처음부터 다시 진행 (안타·타점·실점·점수 모두 글 기준)
+function replay(text){const o=D.game,N=o.names,nm=x=>N.indexOf(x.trim());
+  const g=JSON.parse(JSON.stringify(o));Object.assign(g,{inning:1,half:0,outs:0,bases:[null,null,null],bat:[0,0],score:[[],[]],st:{},over:false,sp:[0,0],hp:'',hi:0,
+    log:o.log.slice(0,4).concat(g.teams[0].lineup.map(i=>N[i]).join(' ')+' vs '+g.teams[1].lineup.map(i=>N[i]).join(' '))});
+  g.teams.forEach(t=>t.lineup.forEach(i=>g.st[i]=blank()));
+  const L=text.split('\n');let started=false,err='';
+  const defT=()=>g.teams[1-g.half],setP=(x,ln)=>{const t=defT(),i=nm(x);if(!t.lineup.includes(i)){err=`${ln}번째 줄: ${x} 선수는 수비 팀에 없습니다`;return false}
+    if(t.pitcher!==i){const q=g.st[t.pitcher];if(q)q.os=0}t.pitcher=i;g.st[i].pitched=1;return true};
+  D.game=g;
+  for(let n=0;n<L.length&&!err;n++){const l=L[n].trim(),ln=n+1;let m;
+    if(!l||/^<\d+:\d+>$/.test(l)||/^경기 종료$|승리$|^무승부$/.test(l))continue;
+    if(m=l.match(/^(\d+)회\s*([초말])\s*(?:선발\s*투수|투수\s*교체|투구|투수)\s*(\S+)$/)){const I=+m[1],H=m[2]==='말'?1:0;
+      if(I<1||I>g.innings){err=`${ln}번째 줄: ${I}회는 없습니다`;break}
+      if(started){pushSc(g,1);g.bases=[null,null,null];g.outs=0}
+      g.inning=I;g.half=H;
+      if(!setP(m[3],ln))break;startHalf(g);if(/교체/.test(l)&&g.hp!=='선발투수')g.log[g.hi]=hd(g,'투수교체');started=true;continue}
+    if(!started){continue}
+    if(m=l.match(/^투수\s*교체\s*(\S+)$/)){const t=defT();if(t.pitcher===nm(m[1]))continue;if(!setP(m[1],ln))break;
+      if(g.log.length-1===g.hi)g.log[g.hi]=hd(g,g.hp==='선발투수'?'선발투수':'투수교체');else g.log.push('투수교체 '+N[t.pitcher]);continue}
+    if(m=l.match(/^(?:\d+\s*\.)?\s*([^\s\-]+)\s*-\s*(안타|홈런|삼진|땅볼|뜬공|볼넷|데드볼|사구)/)){const b=nm(m[1]);
+      if(!g.teams[g.half].lineup.includes(b)){err=`${ln}번째 줄: ${m[1]} 선수는 공격 팀에 없습니다`;break}
+      const t={안타:1,홈런:4,삼진:'K',땅볼:'G',뜬공:'F',볼넷:'BB',데드볼:'HB',사구:'HB'}[m[2]];play(t,{b});if(g.over)break;continue}
+    err=`${ln}번째 줄을 이해하지 못했습니다\n「${l}」\n예: 1.김경민-안타 / 3회초 투수 김시우 / 투수교체 김화랑`}
+  if(!err&&!started)err='「1회초 선발투수 OOO」 같은 이닝 줄이 필요합니다';
+  if(err){D.game=o;return err}
+  RUNS=[];RB=0;
+  if(g.outs>=2)endHalf();else if(g.half===1&&g.inning===g.innings&&tot(g,1)>tot(g,0))finish();
+  undo.push(JSON.stringify(o));if(undo.length>40)undo.shift();redo=[];return ''}
 function copyT(k){const x=CP[k],f=()=>{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('복사했어요')};
   navigator.clipboard?navigator.clipboard.writeText(x).then(()=>toast('복사했어요'),f):f()}
 async function doSync(api,pw,g){g=g||D.game;g.id=g.id||Date.now().toString(36);g.sync={s:'busy'};render();
