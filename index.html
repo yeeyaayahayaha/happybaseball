@@ -60,22 +60,6 @@ button.chip.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
 .rule{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:0 0 8px;line-height:1.6;font-size:15px}
 .rule b{display:block;font-size:13px;color:var(--ink);margin-bottom:2px}
 .rule mark,.rsec mark{background:#ffe066;padding:0 1px;border-radius:2px}
-.gseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#dfe3e8;padding:4px;border-radius:10px;margin:10px 0}
-.gseg button{border:0;background:none;padding:10px 2px;font-weight:700;color:var(--mu);border-radius:7px}
-.gseg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.gsel{margin-bottom:8px}
-.gsvg{width:100%;height:auto;background:#fff;border:1px solid var(--bd);border-radius:12px;display:block}
-.ggrid{stroke:#e6e9ee;stroke-width:1}.gax{font-size:10px;fill:#8a94a6}
-.gline{fill:none;stroke:#2e7d4f;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.gdot{fill:#2e7d4f;stroke:#fff;stroke-width:2}.gval{font-size:11px;font-weight:700;fill:var(--ink)}
-.gtb{width:100%;border-collapse:collapse;font-size:12px;text-align:center;background:#fff;border-radius:8px;overflow:hidden;margin-top:6px}
-.gtb th,.gtb td{text-align:center!important}.gtb th{color:var(--mu);font-weight:600;padding:4px 0;border-bottom:1px solid var(--bd)}.gtb td{padding:5px 0;font-weight:700}
-.gbars{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
-.gbr{display:flex;align-items:center;gap:8px;padding:5px 0}
-.gbn{flex:none;width:52px;font-size:14px;font-weight:700}
-.gbt{flex:1;height:18px;display:flex;align-items:center}
-.gbt i{display:block;height:14px;background:#8fc3a2;border-radius:0 4px 4px 0;min-width:0}
-.gbr b{flex:none;width:44px;text-align:right;font-size:14px}
 .menu .big{padding:22px 16px;font-size:20px;font-weight:800;text-align:center}
 #plist{flex:1;overflow-y:auto;position:relative}
 .th{position:sticky;top:0;z-index:2;padding:5px 12px;font-weight:700;font-size:13px;background:var(--tc);color:#fff}
@@ -120,8 +104,8 @@ button.chip.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
 .prow{display:flex;gap:8px;margin-bottom:8px}.prow button{flex:none;width:44px;padding:0}
 button.plus{width:100%;font-size:26px;padding:6px;border-style:dashed;color:var(--mu)}
 /* 기록 보기 탭 + 시트 표 */
-.vtab{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:#dfe3e8;padding:6px;border-radius:12px;margin-bottom:28px}
-.vtab button{border:0;background:none;padding:15px 1px;font-size:14px;word-break:keep-all;font-weight:700;color:var(--mu);border-radius:7px}
+.vtab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#dfe3e8;padding:6px;border-radius:12px;margin-bottom:28px}
+.vtab button{border:0;background:none;padding:15px 2px;font-size:16px;font-weight:700;color:var(--mu);border-radius:7px}
 .ssel{display:block;width:100%;margin-bottom:10px;padding:14px 44px 14px 16px;font-size:18px;font-weight:700;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2314213d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;border:1px solid var(--bd);border-radius:8px;-webkit-appearance:none;appearance:none}
 .hm.vw{justify-content:flex-start;padding-top:8svh;box-sizing:border-box}
 .vw .logo{width:min(46vw,190px);margin-bottom:18px}.vw h1{text-align:center;margin:0 0 24px}
@@ -475,66 +459,17 @@ ${ui.ro?'':`<div class="card np"><b>스프레드시트 반영</b><div class="mu"
 /* ---------- 지난 경기 기록지 (구글 Apps Script에 보관된 것 + 이 폰에만 있는 것) ---------- */
 const API=()=>SHEET_API||D.api;
 async function getJ(q){const r=await fetch(API()+'?'+q);return r.json()}
-const VT=[['career','통산'],['season','시즌'],['series','시리즈'],['hist','지난 경기'],['graph','그래프']];
+const VT=[['career','통산'],['season','시즌'],['series','시리즈'],['hist','지난 경기']];
 function openView(t){if(t)ui.vt=t;go('view');loadTab()}
 function setVt(t){ui.vt=t;render();loadTab()}
-function loadTab(){if(ui.vt!=='hist'&&ui.vt!=='graph')return;ui.he='';
-  getJ('list=1').then(j=>{if(!j.ok)throw new Error(j.error);ui.hl=j.list;LS('bb_hl',j.list);if(ui.vt==='graph')return grFetch()}).catch(e=>{ui.hl=ui.hl||[];ui.he='새 경기 목록을 못 불러왔습니다 (인터넷 확인)'}).then(()=>{if(screen==='view')render()})}
+function loadTab(){if(ui.vt!=='hist')return;ui.he='';
+  getJ('list=1').then(j=>{if(!j.ok)throw new Error(j.error);ui.hl=j.list;LS('bb_hl',j.list)}).catch(e=>{ui.hl=ui.hl||[];ui.he='새 경기 목록을 못 불러왔습니다 (인터넷 확인)'}).then(()=>{if(screen==='view')render()})}
 const sheetUrl=(k,mode)=>{const x=k==='season'?SEASONS[ui.vs||CUR_SEASON]:SHEETS[k];return `https://docs.google.com/spreadsheets/d/${x.id}/${mode}#gid=${x.gid}`};
 function viewV(){const t=ui.vt;
   const ss=t==='season'?`<select class="ssel" onchange="ui.vs=+this.value;render()">${Object.keys(SEASONS).map(n=>`<option value="${n}" ${+n===(ui.vs||CUR_SEASON)?'selected':''}>시즌 ${n}</option>`).join('')}</select>`:'';
-  const body=t==='hist'?histBody():t==='graph'?graphBody():ss+`<a class="btn np" style="display:block;text-align:center;padding:20px;border:0;border-radius:10px;background:var(--gr);color:#fff;font-size:18px;font-weight:700;text-decoration:none" href="${sheetUrl(t,'preview')}" target="_blank" rel="noopener">스프레드시트 보기</a><p class="mu" style="text-align:center;margin-top:14px">${{career:'통산',season:'시즌 '+(ui.vs||CUR_SEASON),series:'행복시리즈'}[t]} 기록표가 새 창에서 보기 전용으로 열립니다</p>`;
+  const body=t==='hist'?histBody():ss+`<a class="btn np" style="display:block;text-align:center;padding:20px;border:0;border-radius:10px;background:var(--gr);color:#fff;font-size:18px;font-weight:700;text-decoration:none" href="${sheetUrl(t,'preview')}" target="_blank" rel="noopener">스프레드시트 보기</a><p class="mu" style="text-align:center;margin-top:14px">${{career:'통산',season:'시즌 '+(ui.vs||CUR_SEASON),series:'행복시리즈'}[t]} 기록표가 새 창에서 보기 전용으로 열립니다</p>`;
   return `<div class="hm vw"><div class="logo" role="img" aria-label="행복야구 로고"></div><h1>기록 보기</h1><div class="vtab">${VT.map(([k,l])=>`<button class="${t===k?'on':''}" onclick="setVt('${k}')">${l}</button>`).join('')}</div>
 ${body}<div class="grid" style="margin-top:34px"><button onclick="go('home')">메뉴로</button></div></div>`}
-/* ---------- 그래프: 선수별 경기 추이 · 경기별 선수 비교 ---------- */
-const GM=[['H','안타','b'],['HR','홈런','b'],['RBI','타점','b'],['BB','볼넷','b'],['K','삼진','b'],['OBP','출루율','b'],['AVG','타율','b'],
-  ['IP','이닝','p'],['pk','탈삼진','p'],['R','실점','p'],['ER','자책','p'],['ph','피안타','p'],['pbb','투수 볼넷','p']];
-function parseRec(t){const o={},re=/^(\S+)\n타자: (\d+)타석 (\d+)타수 (\d+)안타 (\d+)홈런 (\d+)타점 (\d+)볼넷 (\d+)삼진\n투수: ([\d.]+)이닝 (\d+)홀드 (\d+)피안타 (\d+)피홈런 (\d+)볼넷 (\d+)삼진 (\d+)실점 (\d+)자책/gm;let m;
-  while(m=re.exec(t)){const v=m.slice(2).map(Number);const[PA,AB,H,HR,RBI,BB,K,IP,hd,ph,phr,pbb,pk,R,ER]=v;
-    o[m[1]]={PA,AB,H,HR,RBI,BB,K,IP,hd,ph,phr,pbb,pk,R,ER,OBP:PA?(H+BB)/PA:0,AVG:AB?H/AB:0,bat:PA>0,pit:IP>0||ph+pbb+R+pk>0}}return o}
-// 시즌 경기 모으기: 앱에 내장(PAST) → 이 폰 기록 → 서버(한 번 받은 것) 순, 같은 차전은 하나만
-function grGames(){const se=ui.vs||CUR_SEASON,by={};
-  const add=(no,d,text)=>{if(!no||by[no]||!text)return;const st=parseRec(text);if(Object.keys(st).length)by[no]={no:+no,d,st}};
-  PAST.forEach(m=>{if(!m.series&&+m.season===se)add(m.no,m.d,m.text)});
-  D.history.forEach(h=>{if(!h.series&&!h.practice&&+h.season===se)add(h.no,h.d,sheetText(h))});
-  (ui.hl||[]).forEach(m=>{if(!m.series&&+m.season===se){const c=LS('bb_rec_'+m.key);if(c)add(m.no,m.d,c.text||sheetText(Object.assign({over:true},c)))}});
-  return Object.values(by).sort((a,b)=>a.no-b.no)}
-function grFetch(){const se=ui.vs||CUR_SEASON,have=new Set(grGames().map(g=>g.no));
-  const need=(ui.hl||[]).filter(m=>!m.series&&+m.season===se&&!have.has(+m.no)&&!LS('bb_rec_'+m.key));
-  return Promise.all(need.map(m=>getJ('get='+encodeURIComponent(m.key)).then(j=>{if(j.ok)LS('bb_rec_'+m.key,j.rec)}).catch(()=>{})))}
-const gfmt=(k,v)=>k==='OBP'||k==='AVG'?v.toFixed(3).replace(/^0/,''):k==='IP'?String(+v.toFixed(1)):String(v);
-function graphBody(){const G=grGames(),mode=ui.gm||'p',k=ui.gk||'H',M=GM.find(x=>x[0]===k),bat=M[2]==='b';
-  const ss=`<select class="ssel" onchange="ui.vs=+this.value;render();loadTab()">${Object.keys(SEASONS).map(n=>`<option value="${n}" ${+n===(ui.vs||CUR_SEASON)?'selected':''}>시즌 ${n}</option>`).join('')}</select>`;
-  const seg=`<div class="gseg"><button class="${mode==='p'?'on':''}" onclick="ui.gm='p';render()">선수별 추이</button><button class="${mode==='g'?'on':''}" onclick="ui.gm='g';render()">경기별 비교</button></div>`;
-  if(!G.length)return ss+seg+'<p class="mu" style="text-align:center;padding:30px 0">이 시즌 경기 기록이 아직 없습니다</p>';
-  const msel=`<select onchange="ui.gk=this.value;render()"><optgroup label="타자">${GM.filter(x=>x[2]==='b').map(x=>`<option value="${x[0]}" ${x[0]===k?'selected':''}>${x[1]}</option>`).join('')}</optgroup><optgroup label="투수">${GM.filter(x=>x[2]==='p').map(x=>`<option value="${x[0]}" ${x[0]===k?'selected':''}>${x[1]}</option>`).join('')}</optgroup></select>`;
-  const played=s=>s&&(bat?s.bat:s.pit);
-  if(mode==='p'){const names=[...new Set(G.flatMap(g=>Object.keys(g.st).filter(n=>g.st[n].bat||g.st[n].pit)))];
-    const p=names.includes(ui.gp)?ui.gp:names[0];
-    const psel=`<select onchange="ui.gp=this.value;render()">${names.map(n=>`<option ${n===p?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
-    const pts=G.map(g=>({x:g.no+'차',v:played(g.st[p])?g.st[p][k]:null}));
-    const got=pts.filter(q=>q.v!=null);
-    const avg=got.length?(k==='OBP'||k==='AVG'?null:got.reduce((a,q)=>a+q.v,0)/got.length):null;
-    return ss+seg+`<div class="grid g2 gsel">${psel}${msel}</div>${lineSvg(pts,k)}
-<p class="mu" style="text-align:center">${esc(p)} · ${M[1]} · 나온 경기 ${got.length}개${avg!=null?' · 경기당 '+(+avg.toFixed(2)):''}</p>
-<table class="gtb"><tr>${pts.map(q=>`<th>${q.x}</th>`).join('')}</tr><tr>${pts.map(q=>`<td>${q.v==null?'-':gfmt(k,q.v)}</td>`).join('')}</tr></table>`}
-  const gno=G.some(g=>g.no===ui.gg)?ui.gg:G[G.length-1].no,g=G.find(x=>x.no===gno);
-  const gsel=`<select onchange="ui.gg=+this.value;render()">${G.map(x=>`<option value="${x.no}" ${x.no===gno?'selected':''}>${x.no}차전 · ${(x.d||'').slice(5).replace('-','.')}</option>`).join('')}</select>`;
-  const rows=Object.keys(g.st).filter(n=>played(g.st[n])).map(n=>({n,v:g.st[n][k]})).sort((a,b)=>b.v-a.v);
-  return ss+seg+`<div class="grid g2 gsel">${gsel}${msel}</div>${barHtml(rows,k)}<p class="mu" style="text-align:center">${gno}차전 · ${M[1]} · ${bat?'타석에 선':'공을 던진'} 선수 ${rows.length}명</p>`}
-function lineSvg(pts,k){const W=340,H=210,l=38,r=16,t=22,b=26,n=pts.length,vals=pts.filter(q=>q.v!=null).map(q=>q.v);
-  const rate=k==='OBP'||k==='AVG';let mx=Math.max(rate?0.5:1,...vals);if(rate)mx=Math.min(1,Math.ceil(mx*4)/4);else{const st=mx<=4?1:mx<=10?2:5;mx=Math.ceil(mx/st)*st}
-  const X=i=>n<2?(l+W-r)/2:l+i*(W-l-r)/(n-1),Y=v=>t+(H-t-b)*(1-v/mx);
-  const ticks=[0,mx/2,mx];let g=ticks.map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" class="ggrid"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" class="gax">${gfmt(k,rate?v:Math.round(v*10)/10)}</text>`).join('');
-  g+=pts.map((q,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" class="gax">${q.x}</text>`).join('');
-  let seg=[],path='';pts.forEach((q,i)=>{if(q.v==null){if(seg.length)path+='M'+seg.join('L');seg=[];return}seg.push(X(i).toFixed(1)+','+Y(q.v).toFixed(1))});if(seg.length)path+='M'+seg.join('L');
-  g+=`<path d="${path}" class="gline"/>`;
-  const lastI=pts.map(q=>q.v!=null).lastIndexOf(true),maxV=Math.max(...vals),maxI=pts.findIndex(q=>q.v===maxV);
-  g+=pts.map((q,i)=>q.v==null?'':`<circle cx="${X(i)}" cy="${Y(q.v)}" r="4.5" class="gdot"/>${i===lastI||i===maxI?`<text x="${X(i)}" y="${Y(q.v)-10}" text-anchor="${i===n-1&&n>1?'end':i===0&&n>1?'start':'middle'}" class="gval">${gfmt(k,q.v)}</text>`:''}`).join('');
-  return `<svg class="gsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="경기별 추이 그래프">${g}</svg>`}
-function barHtml(rows,k){if(!rows.length)return '<p class="mu" style="text-align:center;padding:30px 0">해당 선수가 없습니다</p>';
-  const mx=Math.max(...rows.map(x=>x.v))||1;
-  return `<div class="gbars">${rows.map((x,i)=>`<div class="gbr"><span class="gbn">${esc(x.n)}</span><span class="gbt"><i style="width:${Math.max(x.v/mx*100,x.v?2:0)}%${i===0&&x.v>0?';background:#2e7d4f':''}"></i></span><b>${gfmt(k,x.v)}</b></div>`).join('')}</div>`}
 /* 지난 경기: 앱에 들어있는 것(PAST) + 서버에 저장된 것 + 이 폰에서 아직 반영 안 한 것 */
 function histBody(){
   const items=PAST.map((m,i)=>({m,src:'p',i}));
