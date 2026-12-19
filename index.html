@@ -244,7 +244,8 @@ function curIx(g,k){const t=g.teams[k],L=t.lineup.length,o=t.out||[];let i=g.bat
 const isOut=(t,i)=>(t.out||[]).includes(i),tnm=t=>t.c==='red'?'레드':'블루';
 function snap(){undo.push(JSON.stringify(D.game));if(undo.length>40)undo.shift();redo=[]}
 function ensure(g){if(g.score[g.half][g.inning-1]==null)g.score[g.half][g.inning-1]=0}
-function scoreRun(g,r,rbi,b){const c=g.st[g.teams[1-g.half].pitcher];g.st[r.p].R++;c.pr++;c.os=0;if(!r.u){const s=g.st[r.pit];s.per++;const k=Math.floor(s.po/2);s.eb[k]=(s.eb[k]||0)+1}RUNS.push(r);g.score[g.half][g.inning-1]++;if(rbi){g.st[b].RBI++;RB++}}
+// 홀드: 지금 투수의 자책이 나올 때만 연속 아웃 0부터 (앞 투수 주자가 들어온 실점은 끊기지 않음)
+function scoreRun(g,r,rbi,b){const cp=g.teams[1-g.half].pitcher,c=g.st[cp];g.st[r.p].R++;c.pr++;if(!r.u){const s=g.st[r.pit];s.per++;if(r.pit===cp)s.os=0;const k=Math.floor(s.po/2);s.eb[k]=(s.eb[k]||0)+1}RUNS.push(r);g.score[g.half][g.inning-1]++;if(rbi){g.st[b].RBI++;RB++}}
 function runTxt(g,b){const cn=g.names[g.teams[1-g.half].pitcher],x=[];if(RB)x.push(g.names[b]+' '+RB+'타점');
   if(RUNS.length){const er={};RUNS.forEach(r=>{if(!r.u){const n=g.names[r.pit];er[n]=(er[n]||0)+1}});
     const ks=Object.keys(er).sort((p,q)=>(q===cn)-(p===cn));
